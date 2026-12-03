@@ -1,4 +1,25 @@
-export function parseCsv(text: string): Record<string, string>[] {
+const TAB = String.fromCharCode(9);
+
+const DELIMITERS = [",", ";", TAB, "|"];
+
+export function detectDelimiter(line: string): string | null {
+  let best: string | null = null;
+  let bestCount = 0;
+  for (const candidate of DELIMITERS) {
+    const count = line.split(candidate).length - 1;
+    if (count > bestCount) {
+      best = candidate;
+      bestCount = count;
+    }
+  }
+  return best;
+}
+
+export function splitLine(line: string, delimiter: string): string[] {
+  return line.split(delimiter).map((cell) => cell.trim().replace(/^"(.*)"$/, "$1").trim());
+}
+
+export function parseCsv(text: string, delimiter = ","): Record<string, string>[] {
   const rows: string[][] = [];
   let row: string[] = [];
   let field = "";
@@ -16,9 +37,9 @@ export function parseCsv(text: string): Record<string, string>[] {
       } else {
         field += char;
       }
-    } else if (char === '"') {
+    } else if (char === '"' && field.length === 0) {
       quoted = true;
-    } else if (char === ",") {
+    } else if (char === delimiter) {
       row.push(field);
       field = "";
     } else if (char === "\n" || char === "\r") {
