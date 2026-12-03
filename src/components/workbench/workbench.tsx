@@ -97,8 +97,8 @@ export function Workbench() {
       let reviews: ReviewInput[];
       try {
         reviews = parseReviewText(pasteText);
-      } catch {
-        setError("Could not parse the pasted text as JSON or CSV");
+      } catch (caught) {
+        setError(caught instanceof Error ? caught.message : "Could not parse the pasted text");
         return null;
       }
       if (!reviews.length) {
@@ -158,22 +158,27 @@ export function Workbench() {
     }
   };
 
-  const handleFile = async (file: File | undefined) => {
+  const handleFile = async (input: HTMLInputElement) => {
+    const file = input.files?.[0];
+    input.value = "";
     if (!file) {
       return;
     }
     setError(null);
+    setFileName(file.name);
+    setFileReviews([]);
+    if (/\.xlsx?$/i.test(file.name)) {
+      setError("Excel files are not supported. Save the sheet as CSV and upload that instead.");
+      return;
+    }
     try {
       const reviews = parseReviewText(await file.text());
       setFileReviews(reviews);
-      setFileName(file.name);
       if (!reviews.length) {
-        setError("No reviews found in the file");
+        setError("No reviews were found in the file");
       }
-    } catch {
-      setFileReviews([]);
-      setFileName(file.name);
-      setError("Could not parse the file as CSV, JSON or JSONL");
+    } catch (caught) {
+      setError(caught instanceof Error ? caught.message : "Could not read the file");
     }
   };
 
@@ -238,14 +243,14 @@ export function Workbench() {
                   {fileName ? `${fileName} · ${fileReviews.length} reviews` : "CSV, JSON or JSONL"}
                   <input
                     type="file"
-                    accept=".csv,.json,.jsonl,.txt,text/csv,application/json"
+                    accept=".csv,.tsv,.json,.jsonl,.txt,text/csv,text/plain,application/json"
                     className="hidden"
-                    onChange={(event) => void handleFile(event.target.files?.[0])}
+                    onChange={(event) => void handleFile(event.currentTarget)}
                   />
                 </label>
                 <p className="mt-2 text-xs text-slate-500">
-                  Columns: review_id, product_id, text, rating, reviewer_id, audio_transcript,
-                  image_defect.{" "}
+                  Needs a text column (text, review, comment, feedback). Optional: review_id,
+                  product_id, rating, reviewer_id, audio_transcript, image_defect.{" "}
                   <a href="/api/dataset?format=csv" className="text-indigo-300 hover:underline">
                     Download the sample CSV
                   </a>
